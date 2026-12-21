@@ -1,55 +1,96 @@
-# Publishes a v* tag to npm with trusted publishing (OIDC, no token) and a provenance statement.
-# Publishing stays off until the repository variable PUBLISH_TO_NPM is 'true' and npmjs.com trusts this workflow
-# (see CONTRIBUTING.md). The first version is published by hand, because npm can only trust a package that exists.
 name: Release
+run-name: Release ${{ inputs.bump }} from ${{ github.ref_name }}
 
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        required: true
+        type: choice
+        default: patch
+        options: [patch, minor, major]
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: manual-release
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Verify and publish
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: npm
     permissions:
-      contents: read
-      id-token: write # npm trusted publishing and provenance
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      # Node 26 ships npm 11, which trusted publishing needs (11.5.1 or newer). No cache in a release.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .nvmrc
+          node-version: '26'
           package-manager-cache: false
-          registry-url: https://registry.npmjs.org
-      - name: Check the tag against package.json and the changelog
+      - name: Calculate the next stable version with release-it
+        id: version
         env:
-          TAG: ${{ github.ref_name }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          version="$(node -p 'require("./package.json").version')"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match package.json version $version"
-            exit 1
-          fi
-          grep -q "^## $version" CHANGELOG.md || { echo "::error::CHANGELOG.md has no ## $version section"; exit 1; }
+          npm ci --prefix .github/release --ignore-scripts --no-audit
+          version=$(bash .github/release/next.sh "$BUMP")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Preparing v$version"
+      - name: Update package, lockfile and changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node .github/release/prepare.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm run coverage
       - run: npm run lint:package
-      - name: Publish to npm
-        if: vars.PUBLISH_TO_NPM == 'true'
-        # Prereleases such as v0.2.0-beta.1 go to the "next" tag, so they never become the default install.
+      - name: Push the tested commit and tag together
         env:
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$TAG" == *-* ]]; then npm publish --tag next; else npm publish; fi
+          git add package.json package-lock.json CHANGELOG.md
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Release v$VERSION"
+          git tag "v$VERSION"
+          git -c credential.helper='!gh auth git-credential' push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
+      - name: Create GitHub release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
+
+  publish:
+    needs: release
+    if: vars.PUBLISH_TO_NPM == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ needs.release.outputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - name: Publish the verified version with trusted publishing
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          test "$(node -p 'require("./package.json").version')" = "$VERSION"
+          npm publish --access public --provenance
