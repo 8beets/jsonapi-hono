@@ -1,4 +1,5 @@
 # Type checks, tests with full coverage, and checks the built package on every supported Node release.
+# Pull requests also get a Code Quality artifact: coverage against the base, health and complexity.
 name: CI
 
 on:
@@ -38,3 +39,82 @@ jobs:
       - name: Check the package as npm would publish it
         if: matrix.node == '26'
         run: npm run lint:package
+
+  quality:
+    name: Code quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      report: ${{ steps.report.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - name: Test the report helpers
+        run: node --test scripts/*.test.mjs
+      - name: Coverage
+        run: npm run coverage
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
+      - name: Measure the merge commit's first parent
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          cd "$RUNNER_TEMP/base"
+          npm ci
+          npx vitest run --coverage --coverage.reporter=json-summary || echo "::warning::Base tests failed"
+      - name: Install Kimün (advisory)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          curl -fsSL --max-time 40 https://github.com/lnds/kimun/releases/download/v0.53.0/km-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/km.tgz"
+          echo "012fdc512fcdbda484771b9ffcdbe8bc4b7597871f7f41ee9e1f51207cc1c155  $RUNNER_TEMP/km.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/kimun"
+          tar -xzf "$RUNNER_TEMP/km.tgz" -C "$RUNNER_TEMP/kimun" km
+      - name: Summarize quality
+        id: report
+        if: ${{ !cancelled() && hashFiles('coverage/coverage-summary.json') != '' }}
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+        run: |
+          if [[ "$IS_PR" == true ]]; then export QUALITY_BASE="$RUNNER_TEMP/base"; fi
+          KM="$RUNNER_TEMP/kimun/km" node scripts/quality.mjs >> "$GITHUB_STEP_SUMMARY"
+
+  quality-artifact:
+    name: Publish Code Quality artifact
+    needs: quality
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'renovate[bot]' && needs.quality.outputs.report != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create or update report
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT: ${{ needs.quality.outputs.report }}
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            const { data } = await github.request('PUT /repos/{owner}/{repo}/pulls/{pull_number}/artifacts/{name}', {
+              ...context.repo,
+              pull_number: pr.number,
+              name: 'Code Quality',
+              type: 'generic',
+              body: process.env.REPORT,
+              commit_oid: pr.head.sha,
+            })
+            await core.summary.addLink('View Code Quality artifact', `${pr.html_url}/artifacts/${data.number}`).write()

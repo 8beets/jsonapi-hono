@@ -20,6 +20,15 @@ The source imports its own files with `.ts` extensions; `tsc` rewrites them to `
 builds `dist/` on `npm install`, `npm publish`, and when someone installs the package straight from GitHub
 (`npm install github:8beets/jsonapi-hono#<commit>`).
 
+## Code Quality report
+
+CI attaches a **Code Quality** artifact to every pull request from this repository (`scripts/quality.mjs`). It
+compares coverage with the base commit and fails if line coverage drops or less than 80% of added executable lines are
+covered. It also lists the package's packed size and, as advice only, the [Kimün](https://github.com/lnds/kimun)
+health score and functions above cyclomatic complexity 15. To see it locally, run `npm run coverage`, `npm run build`
+and `node scripts/quality.mjs` (with `km` on your `PATH`, and `QUALITY_BASE` set to a checkout of the base commit with
+its own coverage and build to compare).
+
 ## Changing the public API
 
 - Export everything public from `src/index.ts`, with a doc comment.
