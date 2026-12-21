@@ -8,7 +8,6 @@ under the [Apache License 2.0](LICENSE).
 You need the Node.js version in [.nvmrc](.nvmrc) (CI also tests Node 22 and 24).
 
 ```sh
-git config --local core.hooksPath .githooks
 npm ci
 npm run typecheck      # tsc over src and test
 npm test               # Vitest
@@ -37,7 +36,7 @@ health score and functions above cyclomatic complexity 15. CI sends raw reports 
 
 ## Commits
 
-Enable the [commit-msg hook](.githooks/commit-msg) once per clone with the Git command above.
+`npm ci` and `npm install` enable the [commit-msg hook](.githooks/commit-msg) in fresh local clones.
 It needs only Git and standard shell tools. If you already use custom hooks, call this hook
 from your existing commit-msg hook instead. CI checks every non-merge commit in a pull request.
 
@@ -47,7 +46,7 @@ major release even before 1.0. Include migration instructions in the commit body
 
 ## Releasing
 
-Choose **Actions → Release → Run workflow** on `main`. [semantic-release](https://github.com/semantic-release/semantic-release)
+After CI passes on a push to `main`, [semantic-release](https://github.com/semantic-release/semantic-release)
 selects the highest required bump since the last stable tag. If no commit warrants a release,
 the workflow skips publishing. It updates the package, lockfile and changelog, commits them,
 tags the release and generates GitHub release notes. Do not edit versions or create tags manually.

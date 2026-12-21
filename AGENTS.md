@@ -1,7 +1,6 @@
 # Commit and release rules
 
-Enable the repository hook once per clone with `git config --local core.hooksPath .githooks`.
-Preserve any custom hook setup as described in [CONTRIBUTING.md](CONTRIBUTING.md).
+Run `npm ci` to build and activate the commit hook. Existing custom hooks take precedence.
 Use Conventional Commits for every non-merge commit and squash title. Never bypass the hook.
 
 - Use `fix(client): preserve pagination links` or `perf: reduce allocations` for patches.
@@ -12,4 +11,4 @@ Use Conventional Commits for every non-merge commit and squash title. Never bypa
   Use a concise description after a colon and space. Scopes are optional.
 
 Run `npm run typecheck` and `npm run coverage` before submitting code changes.
-Leave version numbers, tags and CHANGELOG.md to the manually dispatched Release workflow.
+Leave version numbers, tags and CHANGELOG.md to the automatic Release workflow on main.
