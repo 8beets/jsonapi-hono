@@ -1,0 +1,47 @@
+{
+  "name": "@8beets/jsonapi-hono",
+  "version": "0.1.0",
+  "description": "JSON:API 1.1 content negotiation, error objects and validation errors for Hono and @hono/zod-openapi",
+  "license": "Apache-2.0",
+  "author": "Andrea",
+  "homepage": "https://github.com/8beets/jsonapi-hono#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8beets/jsonapi-hono.git"
+  },
+  "bugs": "https://github.com/8beets/jsonapi-hono/issues",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": ["dist", "src", "README.md", "CHANGELOG.md", "LICENSE"],
+  "keywords": ["hono", "json-api", "jsonapi", "zod", "openapi", "cloudflare-workers", "middleware"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "lint:package": "npm run build && npx --yes publint@0.3.25 --strict && npx --yes @arethetypeswrong/cli@0.18.6 --pack . --profile esm-only",
+    "prepack": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@hono/zod-openapi": "^1.6.4",
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "@hono/zod-openapi": "^1.6.4",
+    "@vitest/coverage-v8": "5.1.2",
+    "hono": "^5.0.3",
+    "typescript": "^7.1.2",
+    "vitest": "5.1.2",
+    "zod": "^4.6.7"
+  }
+}
