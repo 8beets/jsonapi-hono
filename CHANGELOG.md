@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-21)
 
 - `compoundDocument(data)` writes `{ data, included }` from resources whose relationships hold the related resources: linkage for every relationship, and each related resource with `attributes` or `relationships` included once.
 
