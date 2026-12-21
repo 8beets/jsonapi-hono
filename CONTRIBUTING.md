@@ -37,14 +37,12 @@ health score and functions above cyclomatic complexity 15. CI sends raw reports 
 
 ## Releasing
 
-Releases are cut from tags.
-
-1. Set `version` in `package.json`, and rename the changelog's `## Unreleased` heading to `## x.y.z (date)`.
-2. Merge that to `main`, then push a tag such as `v0.2.0` (prereleases such as `v0.2.0-beta.1` publish under the
-   `next` dist-tag).
-3. The [release workflow](.github/workflows/release.yml) checks the tag against `package.json` and the changelog,
-   runs every check, and publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) and a
-   provenance statement. No npm token is stored in the repository.
+Choose **Actions → Release → Run workflow** on `main` and select `patch`, `minor` or `major`.
+The workflow runs [github-tag-action](https://github.com/mathieudutour/github-tag-action) in read-only dry-run mode.
+It bumps the higher of the package version and the highest stable tag, promotes
+`## Unreleased` in the changelog or uses commit subjects, runs checks and pushes
+the version commit and tag atomically. The GitHub release includes those notes.
+If npm publication fails, rerun the failed job on the original run to retry that version.
 
 Publishing stays off until the repository variable `PUBLISH_TO_NPM` is `true`, a `npm` environment exists in the
 repository settings, and the package's settings on npmjs.com trust this repository's `release.yml` in that environment.
