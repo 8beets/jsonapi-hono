@@ -1,55 +1,26 @@
 name: Release
-run-name: Release ${{ inputs.bump }} from ${{ github.ref_name }}
 
 on:
-  workflow_dispatch:
-    inputs:
-      bump:
-        description: Version increment
-        required: true
-        type: choice
-        default: patch
-        options: [patch, minor, major]
+  push:
+    branches: [main]
 
 permissions: {}
 
 concurrency:
-  group: manual-release
+  group: release-main
   cancel-in-progress: false
 
 jobs:
-  plan:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  checks:
+    uses: $/.github/workflows/ci.yml
     permissions:
       contents: read
-    outputs:
-      version: ${{ steps.bump.outputs.new_version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Respect both the package version and previously reserved tags
-        id: base
-        run: |
-          base=$({
-            node -p 'require("./package.json").version'
-            git tag --list 'v*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p'
-          } | sort -V | tail -1)
-          echo "version=$base" >> "$GITHUB_OUTPUT"
-      - name: Calculate the next stable version
-        id: bump
-        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
-        with:
-          github_token: ${{ github.token }}
-          previous_version: ${{ steps.base.outputs.version }}
-          force_bump: ${{ inputs.bump }}
-          dry_run: 'true'
+      pull-requests: write # Only the PR artifact job requests this permission.
 
   release:
-    needs: plan
+    needs: checks
+    outputs:
+      version: ${{ steps.release.outputs.new_release_version }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -63,32 +34,23 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Update package, lockfile and changelog
-        env:
-          VERSION: ${{ needs.plan.outputs.version }}
-        run: node .github/release/prepare.mjs
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run coverage
-      - run: npm run lint:package
-      - name: Push the tested commit and tag together
+      - name: Release from Conventional Commits
+        id: release
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          # This action runs on Node 24. semantic-release 26 requires Node 26.
+          semantic_version: 25.0.9
+          extra_plugins: |
+            conventional-changelog-conventionalcommits@9.3.1
+            @semantic-release/changelog@7.0.0
+            @semantic-release/git@11.0.1
         env:
-          VERSION: ${{ needs.plan.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git add package.json package-lock.json CHANGELOG.md
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Release v$VERSION"
-          git tag "v$VERSION"
-          git -c credential.helper='!gh auth git-credential' push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
-      - name: Create GitHub release
-        env:
-          VERSION: ${{ needs.plan.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
+          GITHUB_TOKEN: ${{ github.token }}
 
   publish:
-    needs: [plan, release]
-    if: vars.PUBLISH_TO_NPM == 'true'
+    needs: release
+    if: vars.PUBLISH_TO_NPM == 'true' && needs.release.outputs.version != ''
     runs-on: ubuntu-latest
     environment: npm
     timeout-minutes: 10
@@ -98,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v${{ needs.plan.outputs.version }}
+          ref: refs/tags/v${{ needs.release.outputs.version }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -109,7 +71,7 @@ jobs:
       - run: npm run build
       - name: Publish the verified version with trusted publishing
         env:
-          VERSION: ${{ needs.plan.outputs.version }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
           test "$(node -p 'require("./package.json").version')" = "$VERSION"
           npm publish --access public --provenance
