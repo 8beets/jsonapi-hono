@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { VERSION: version, RUNNER_TEMP: temp } = process.env;
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error("Expected a stable version");
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const read = (file) => readFileSync(file, "utf8");
 const previous = "v" + JSON.parse(read("package.json")).version;

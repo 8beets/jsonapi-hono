@@ -18,14 +18,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.bump.outputs.new_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Respect both the package version and previously reserved tags
+        id: base
+        run: |
+          base=$({
+            node -p 'require("./package.json").version'
+            git tag --list 'v*' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p'
+          } | sort -V | tail -1)
+          echo "version=$base" >> "$GITHUB_OUTPUT"
+      - name: Calculate the next stable version
+        id: bump
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7
+        with:
+          github_token: ${{ github.token }}
+          previous_version: ${{ steps.base.outputs.version }}
+          force_bump: ${{ inputs.bump }}
+          dry_run: 'true'
+
+  release:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,18 +63,9 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Calculate the next stable version with release-it
-        id: version
-        env:
-          BUMP: ${{ inputs.bump }}
-        run: |
-          npm ci --prefix .github/release --ignore-scripts --no-audit
-          version=$(bash .github/release/next.sh "$BUMP")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Preparing v$version"
       - name: Update package, lockfile and changelog
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: node .github/release/prepare.mjs
       - run: npm ci
       - run: npm run typecheck
@@ -54,7 +73,7 @@ jobs:
       - run: npm run lint:package
       - name: Push the tested commit and tag together
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git add package.json package-lock.json CHANGELOG.md
@@ -63,12 +82,12 @@ jobs:
           git -c credential.helper='!gh auth git-credential' push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
       - name: Create GitHub release
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v$VERSION" --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
 
   publish:
-    needs: release
+    needs: [plan, release]
     if: vars.PUBLISH_TO_NPM == 'true'
     runs-on: ubuntu-latest
     environment: npm
@@ -79,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v${{ needs.release.outputs.version }}
+          ref: refs/tags/v${{ needs.plan.outputs.version }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -90,7 +109,7 @@ jobs:
       - run: npm run build
       - name: Publish the verified version with trusted publishing
         env:
-          VERSION: ${{ needs.release.outputs.version }}
+          VERSION: ${{ needs.plan.outputs.version }}
         run: |
           test "$(node -p 'require("./package.json").version')" = "$VERSION"
           npm publish --access public --provenance

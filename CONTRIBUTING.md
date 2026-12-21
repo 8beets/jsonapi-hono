@@ -38,7 +38,7 @@ health score and functions above cyclomatic complexity 15. CI sends raw reports 
 ## Releasing
 
 Choose **Actions → Release → Run workflow** on `main` and select `patch`, `minor` or `major`.
-The workflow uses release-it and skips versions already reserved by stable tags.
+The workflow runs [github-tag-action](https://github.com/mathieudutour/github-tag-action) in read-only dry-run mode.
 It bumps the higher of the package version and the highest stable tag, promotes
 `## Unreleased` in the changelog or uses commit subjects, runs checks and pushes
 the version commit and tag atomically. The GitHub release includes those notes.
