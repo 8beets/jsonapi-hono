@@ -8,6 +8,7 @@ under the [Apache License 2.0](LICENSE).
 You need the Node.js version in [.nvmrc](.nvmrc) (CI also tests Node 22 and 24).
 
 ```sh
+git config --local core.hooksPath .githooks
 npm ci
 npm run typecheck      # tsc over src and test
 npm test               # Vitest
@@ -32,18 +33,27 @@ health score and functions above cyclomatic complexity 15. CI sends raw reports 
 
 - Export everything public from `src/index.ts`, with a doc comment.
 - Give exported functions explicit return types when the inferred one is large (declaration emit refuses huge types).
-- Add an entry to the [changelog](CHANGELOG.md) under a `## Unreleased` heading, and cover behaviour changes with tests.
-- Breaking changes bump the minor version while the package is 0.x.
+- Cover behavior changes with tests.
+
+## Commits
+
+Enable the [commit-msg hook](.githooks/commit-msg) once per clone with the Git command above.
+It needs only Git and standard shell tools. If you already use custom hooks, call this hook
+from your existing commit-msg hook instead. CI checks every non-merge commit in a pull request.
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commits and squash titles.
+See [AGENTS.md](AGENTS.md) for accepted types and examples. A breaking change triggers a
+major release even before 1.0. Include migration instructions in the commit body.
 
 ## Releasing
 
-Choose **Actions → Release → Run workflow** on `main` and select `patch`, `minor` or `major`.
-The workflow runs [github-tag-action](https://github.com/mathieudutour/github-tag-action) in read-only dry-run mode.
-It bumps the higher of the package version and the highest stable tag, promotes
-`## Unreleased` in the changelog or uses commit subjects, runs checks and pushes
-the version commit and tag atomically. The GitHub release includes those notes.
+Choose **Actions → Release → Run workflow** on `main`. [semantic-release](https://github.com/semantic-release/semantic-release)
+selects the highest required bump since the last stable tag. If no commit warrants a release,
+the workflow skips publishing. It updates the package, lockfile and changelog, commits them,
+tags the release and generates GitHub release notes. Do not edit versions or create tags manually.
+
 If npm publication fails, rerun the failed job on the original run to retry that version.
 
-Publishing stays off until the repository variable `PUBLISH_TO_NPM` is `true`, a `npm` environment exists in the
+npm publishing stays off until the repository variable `PUBLISH_TO_NPM` is `true`, a `npm` environment exists in the
 repository settings, and the package's settings on npmjs.com trust this repository's `release.yml` in that environment.
 npm can only trust a package that already exists, so version 0.1.0 is published by hand with `npm publish`.
