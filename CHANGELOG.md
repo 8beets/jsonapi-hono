@@ -12,3 +12,4 @@ First version. Published as `@8beets/jsonapi-hono`: ES modules with type declara
 - 204 No Content answers get no `Content-Type`, like 304s.
 - `identifierSchema`, `toManySchema` and `toOneSchema` for resource identifiers and relationship request documents.
 - Installs from GitHub as well as npm: `prepare` builds `dist/`.
+- `@8beets/jsonapi-hono/client`: a fetch-based client (`createClient`, `deserialise`, `JsonApiError`) with no dependencies, for browsers and other runtimes. Hono and `@hono/zod-openapi` are now optional peers, so the client installs alone.
