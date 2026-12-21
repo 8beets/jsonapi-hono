@@ -10,3 +10,4 @@ First version, extracted from Feednation's `/api/v1` layer with the same behavio
 - Cursor Pagination profile errors behind `cursorPagination`.
 - A failed response whose body is not JSON now becomes an error document instead of throwing.
 - `errorResponse` has an explicit return type, `ErrorResponse<S>`.
+- Installs from GitHub as well as npm: `prepare` builds `dist/`.

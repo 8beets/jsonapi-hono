@@ -16,7 +16,9 @@ npm run build          # dist/: ES modules, .d.ts and source maps
 npm run lint:package   # builds, then checks the package with publint and Are The Types Wrong
 ```
 
-The source imports its own files with `.ts` extensions; `tsc` rewrites them to `.js` in `dist/`.
+The source imports its own files with `.ts` extensions; `tsc` rewrites them to `.js` in `dist/`. The `prepare` script
+builds `dist/` on `npm install`, `npm publish`, and when someone installs the package straight from GitHub
+(`npm install github:8beets/jsonapi-hono#<commit>`), as Feednation does until the package is on npm.
 
 ## Changing the public API
 
