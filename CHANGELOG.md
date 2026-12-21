@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.2.0 (2026-12-21)
+
+- `compoundDocument(data)` writes `{ data, included }` from resources whose relationships hold the related resources: linkage for every relationship, and each related resource with `attributes` or `relationships` included once.
+
+## 0.1.0 (2026-12-21)
 
 First version. Published as `@8beets/jsonapi-hono`: ES modules with type declarations in `dist/`.
 

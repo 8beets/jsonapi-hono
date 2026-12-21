@@ -37,15 +37,9 @@ export function jsonApi<E extends Env>(options: JsonApiOptions<E> = {}): Middlew
   const profiles = [...(options.cursorPagination ? [cursorProfile] : []), ...(options.profiles ?? [])];
   const header = contentType(profiles);
   return async (c, next) => {
-    const accept = c.req.header("accept");
-    const type = c.req.header("content-type");
-    const range = options.cursorPagination && rangePaginationError(c, title(c, "invalid"));
-    if (range) {
-      c.res = c.json({ errors: [range] }, 400);
-    } else if (accept && !acceptsJsonApi(accept, r => options.accept?.(r, c) ?? false)) {
-      c.res = errorResponse(c, 406, title(c, "invalid"));
-    } else if (type && !isJsonApiType(type)) {
-      c.res = errorResponse(c, 415, title(c, "invalid"));
+    const refused = refusal(c, options, title);
+    if (refused) {
+      c.res = refused;
     } else {
       await next();
       // Bodyless answers keep their headers as they are.
@@ -55,6 +49,16 @@ export function jsonApi<E extends Env>(options: JsonApiOptions<E> = {}): Middlew
     if (c.res.headers.has("content-disposition")) return;
     c.header("Content-Type", header);
   };
+}
+
+/** The answer to a request the middleware refuses before the route runs: a range page, 406 or 415. */
+function refusal<E extends Env>(c: Context<E>, options: JsonApiOptions<E>, title: Title<Context<E>>) {
+  const accept = c.req.header("accept");
+  const type = c.req.header("content-type");
+  const range = options.cursorPagination && rangePaginationError(c, title(c, "invalid"));
+  if (range) return c.json({ errors: [range] }, 400);
+  if (accept && !acceptsJsonApi(accept, r => options.accept?.(r, c) ?? false)) return errorResponse(c, 406, title(c, "invalid"));
+  if (type && !isJsonApiType(type)) return errorResponse(c, 415, title(c, "invalid"));
 }
 
 async function rewrite<E extends Env>(c: Context<E>, res: Response, title: Title<Context<E>>, plainError: JsonApiOptions<E>["plainError"]) {
