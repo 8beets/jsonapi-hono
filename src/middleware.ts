@@ -48,7 +48,8 @@ export function jsonApi<E extends Env>(options: JsonApiOptions<E> = {}): Middlew
       c.res = errorResponse(c, 415, title(c, "invalid"));
     } else {
       await next();
-      if (c.res.status === 304) return;
+      // Bodyless answers keep their headers as they are.
+      if (c.res.status === 304 || c.res.status === 204) return;
       if (!c.res.ok) c.res = await rewrite(c, c.res, title, options.plainError) ?? c.res;
     }
     if (c.res.headers.has("content-disposition")) return;

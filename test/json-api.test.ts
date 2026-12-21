@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import {
-  acceptsJsonApi, content, cursorProfile, errorHandler, errorsSchema, isJsonApiType, jsonApi, mediaType, pointer, validationHook,
+  acceptsJsonApi, content, cursorProfile, errorHandler, errorsSchema, identifierSchema, isJsonApiType, jsonApi, mediaType, pointer, toManySchema, toOneSchema, validationHook,
 } from "../src/index.ts";
 
 const json = mediaType;
@@ -18,6 +18,7 @@ function app(options: Parameters<typeof jsonApi>[0] = {}) {
   app.get("/text", c => c.text("teapot", 418));
   app.get("/already", c => c.json({ errors: [{ status: "409", code: "TAKEN", title: "Taken" }] }, 409));
   app.get("/cached", c => c.body(null, 304));
+  app.delete("/things/1", c => c.body(null, 204));
   app.get("/download", c => c.body("a,b", 200, { "content-disposition": "attachment", "content-type": "text/csv" }));
   app.post("/things", c => c.json({ data: null }, 201));
   return app;
@@ -81,10 +82,13 @@ describe("jsonApi middleware", () => {
     expect(await errorsOf(res)).toEqual([{ status: "410", code: "GONE", title: "No such thing", meta: { why: 1 } }]);
   });
 
-  it("leaves 304s alone", async () => {
+  it("leaves 304s and 204s alone", async () => {
     const res = await app().request("/cached");
     expect(res.status).toBe(304);
     expect(res.headers.get("content-type")).toBeNull();
+    const deleted = await app().request("/things/1", { method: "DELETE" });
+    expect(deleted.status).toBe(204);
+    expect(deleted.headers.get("content-type")).toBeNull();
   });
 
   it("refuses range pagination under the cursor profile", async () => {
@@ -93,6 +97,26 @@ describe("jsonApi middleware", () => {
     expect(await errorsOf(res)).toEqual([{ status: "400", code: "RANGE_PAGINATION_NOT_SUPPORTED", title: "Invalid request",
       links: { type: cursorProfile + "range-pagination-not-supported" }, source: { parameter: "page[before]" } }]);
     expect((await app().request("/ok?page[before]=a&page[after]=b")).status).toBe(200);
+  });
+});
+
+describe("document schemas", () => {
+  it("checks resource identifiers by type, with any non-empty id unless narrowed", () => {
+    expect(identifierSchema("tags").parse({ type: "tags", id: "1" })).toEqual({ type: "tags", id: "1" });
+    expect(identifierSchema("tags").safeParse({ type: "tags", id: "" }).success).toBe(false);
+    expect(identifierSchema("tags").safeParse({ type: "people", id: "1" }).success).toBe(false);
+    expect(identifierSchema("tags", z.uuid()).safeParse({ type: "tags", id: "1" }).success).toBe(false);
+  });
+
+  it("reads to-many and to-one relationship documents", () => {
+    const tags = toManySchema("tags");
+    expect(tags.parse({ data: [{ type: "tags", id: "1" }] }).data[0]!.id).toBe("1");
+    expect(tags.parse({ data: [] })).toEqual({ data: [] });
+    expect(tags.safeParse({ data: { type: "tags", id: "1" } }).success).toBe(false);
+    const author = toOneSchema("people");
+    expect(author.parse({ data: null })).toEqual({ data: null });
+    expect(author.parse({ data: { type: "people", id: "2" } }).data?.id).toBe("2");
+    expect(author.safeParse({ data: [] }).success).toBe(false);
   });
 });
 

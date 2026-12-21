@@ -9,4 +9,6 @@ First version. Published as `@8beets/jsonapi-hono`: ES modules with type declara
 - Cursor Pagination profile errors behind `cursorPagination`.
 - A failed response whose body is not JSON now becomes an error document instead of throwing.
 - `errorResponse` has an explicit return type, `ErrorResponse<S>`.
+- 204 No Content answers get no `Content-Type`, like 304s.
+- `identifierSchema`, `toManySchema` and `toOneSchema` for resource identifiers and relationship request documents.
 - Installs from GitHub as well as npm: `prepare` builds `dist/`.
