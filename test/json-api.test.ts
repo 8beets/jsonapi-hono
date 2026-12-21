@@ -18,6 +18,7 @@ function app(options: Parameters<typeof jsonApi>[0] = {}) {
   app.get("/text", c => c.text("teapot", 418));
   app.get("/already", c => c.json({ errors: [{ status: "409", code: "TAKEN", title: "Taken" }] }, 409));
   app.get("/cached", c => c.body(null, 304));
+  app.delete("/things/1", c => c.body(null, 204));
   app.get("/download", c => c.body("a,b", 200, { "content-disposition": "attachment", "content-type": "text/csv" }));
   app.post("/things", c => c.json({ data: null }, 201));
   return app;
@@ -81,10 +82,13 @@ describe("jsonApi middleware", () => {
     expect(await errorsOf(res)).toEqual([{ status: "410", code: "GONE", title: "No such thing", meta: { why: 1 } }]);
   });
 
-  it("leaves 304s alone", async () => {
+  it("leaves 304s and 204s alone", async () => {
     const res = await app().request("/cached");
     expect(res.status).toBe(304);
     expect(res.headers.get("content-type")).toBeNull();
+    const deleted = await app().request("/things/1", { method: "DELETE" });
+    expect(deleted.status).toBe(204);
+    expect(deleted.headers.get("content-type")).toBeNull();
   });
 
   it("refuses range pagination under the cursor profile", async () => {
