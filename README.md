@@ -19,13 +19,17 @@ It pairs with the Kotlin Multiplatform client in [jsonapi-kotlin](https://github
 
 It does not build resource documents, resolve `include` or parse sparse fieldsets: describe those with Zod.
 
+For the other end, `@8beets/jsonapi-hono/client` is a small fetch-based client with no dependencies, for browsers and
+any runtime with `fetch` (see [Client](#client)).
+
 ## Install
 
 ```sh
 npm install @8beets/jsonapi-hono hono @hono/zod-openapi zod
 ```
 
-ES modules only, with TypeScript types. Needs Hono 5 and `@hono/zod-openapi` 1.6 or newer.
+ES modules only, with TypeScript types. Needs Hono 5 and `@hono/zod-openapi` 1.6 or newer. For the client alone,
+`npm install @8beets/jsonapi-hono` is enough: the Hono packages are optional peers.
 
 ## Quick start
 
@@ -98,6 +102,47 @@ api.openapi(createRoute({
   responses: { 204: { description: "Added" }, default: { description: "Error", content: content(errorsSchema()) } },
 }), c => { /* c.req.valid("json").data is [{ type: "tags", id }] */ });
 ```
+
+## Client
+
+```ts
+import { createClient, JsonApiError } from "@8beets/jsonapi-hono/client";
+
+const api = createClient({ baseUrl: "/api/v1", headers: { Authorization: `Bearer ${token}` } });
+
+const { data: article } = await api.get<Article>("articles/1?include=author");
+article.author.name;                       // relationships resolved from `included`
+
+await api.create("articles", "articles", { title: "Hello" });
+await api.update("articles/1", "articles", "1", { title: "Hello again" });
+await api.addToRelationship("articles/1/relationships/tags", [{ type: "tags", id: "7" }]);
+await api.delete("articles/1");
+
+for await (const page of api.pages<Article>("articles?page[size]=50")) render(page.data);
+
+try { await api.get("articles/404"); }
+catch (e) { if (e instanceof JsonApiError) console.log(e.status, e.errors[0]?.code); }
+```
+
+| Option | Default | |
+| --- | --- | --- |
+| `baseUrl` | required | Absolute, or relative to the page in a browser (`/api/v1`) |
+| `fetch(input, init)` | global `fetch` | Wrap it to add retries, logging or a version check |
+| `headers` | none | Sent with every request |
+
+Every method takes `{ signal, keepalive, headers }` and returns `{ data, included, meta, links, document }`.
+Resources come back flat: `{ type, id, ...attributes, ...relationships }`, with each related resource replaced by
+its flattened copy from `included` (or the primary data) when the response has it, and by its identifier otherwise.
+Resources that refer to each other share objects, so a result can be cyclic. Resource-level `meta` and `links` stay
+in `document`. A 204 gives `data: undefined`.
+
+`request(method, path, { body })` sends any document, `resourceDocument(type, attributes?, id?)` builds one, and
+`deserialise(document)` flattens one you fetched yourself. `pages()` follows `links.next` only while it stays inside
+`baseUrl` (same origin when it is known), and stops on a link it has already followed. `pathOf(link)` gives the
+`baseUrl`-relative path of a server link, or `null` for one that leaves the API.
+
+A failed response throws `JsonApiError` with `status`, every error object in `errors`, and the first one's `title`
+(or `detail`) as `message`.
 
 ## Translated titles
 
