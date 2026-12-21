@@ -68,27 +68,31 @@ export class JsonApiError extends Error {
 
 const key = (r: { type: string; id?: string }) => r.type + "\u0000" + r.id;
 
+const primaryOf = (data: JsonApiDocument["data"]) => data == null ? [] : Array.isArray(data) ? data : [data];
+
+/** Sets each relationship that has `data` on `target`, as resolved resources. */
+function relate(r: ResourceObject, target: Flat, resolve: (identifier: Identifier) => Flat) {
+  for (const [name, rel] of Object.entries(r.relationships ?? {})) {
+    if (rel.data === undefined) continue;
+    target[name] = Array.isArray(rel.data) ? rel.data.map(resolve) : rel.data && resolve(rel.data);
+  }
+}
+
+/** Top-level links as plain URLs: link objects give their `href`. */
+const plainLinks = (links: JsonApiDocument["links"] = {}) => Object.fromEntries(Object.entries(links).map(([name, link]) =>
+  [name, link == null ? null : typeof link === "string" ? link : link.href]));
+
 /** Flattens a document's resources and resolves relationships against `included` and the primary data. */
 export function deserialise<T = unknown>(document: JsonApiDocument | null): Result<T> {
   const doc = document ?? {};
-  const primary = doc.data == null ? [] : Array.isArray(doc.data) ? doc.data : [doc.data];
   const included = doc.included ?? [];
-  const flat = new Map<string, Flat>();
-  const resources = [...primary, ...included];
-  for (const r of resources) flat.set(key(r), { type: r.type, id: r.id as string, ...r.attributes });
+  const resources = [...primaryOf(doc.data), ...included];
+  const flat = new Map<string, Flat>(resources.map(r => [key(r), { type: r.type, id: r.id as string, ...r.attributes }]));
   const resolve = (identifier: Identifier) => flat.get(key(identifier)) ?? { type: identifier.type, id: identifier.id };
-  for (const r of resources) {
-    const target = flat.get(key(r))!;
-    for (const [name, rel] of Object.entries(r.relationships ?? {})) {
-      if (rel.data === undefined) continue;
-      target[name] = Array.isArray(rel.data) ? rel.data.map(resolve) : rel.data && resolve(rel.data);
-    }
-  }
+  for (const r of resources) relate(r, flat.get(key(r))!, resolve);
   const pick = (r: ResourceObject) => flat.get(key(r))!;
   const data = doc.data == null ? doc.data : Array.isArray(doc.data) ? doc.data.map(pick) : pick(doc.data);
-  const links = Object.fromEntries(Object.entries(doc.links ?? {}).map(([name, link]) =>
-    [name, link == null ? null : typeof link === "string" ? link : link.href]));
-  return { data: data as T, included: included.map(pick), meta: doc.meta ?? {}, links, document };
+  return { data: data as T, included: included.map(pick), meta: doc.meta ?? {}, links: plainLinks(doc.links), document };
 }
 
 /** The document for a resource create or update: `{ data: { type, id?, attributes? } }`. */
@@ -136,34 +140,62 @@ export interface JsonApiClient {
 
 const origin = () => (globalThis as { location?: { href: string } }).location?.href;
 
-export function createClient(options: ClientOptions): JsonApiClient {
-  const base = options.baseUrl.replace(/\/+$/, "");
+/** Where a client's API lives: the base to prefix, and, for checking links, its URL when known and its path. */
+interface Base {
+  prefix: string;
+  absolute: URL | null;
+  path: string;
+}
+
+function baseOf(baseUrl: string): Base {
+  const prefix = baseUrl.replace(/\/+$/, "");
   // A relative base resolves against the page; without one (a server-side test), links are matched on path alone.
-  const absolute = URL.canParse(base) ? new URL(base) : origin() ? new URL(base, origin()) : null;
-  const basePath = absolute ? absolute.pathname.replace(/\/+$/, "") : base;
-  const url = (path: string) => base + (path.startsWith("/") ? path : "/" + path);
+  const absolute = URL.canParse(prefix) ? new URL(prefix) : origin() ? new URL(prefix, origin()) : null;
+  return { prefix, absolute, path: absolute ? absolute.pathname.replace(/\/+$/, "") : prefix };
+}
 
-  async function request<T>(method: string, path: string, { body, headers, ...init }: RequestOptions = {}): Promise<Result<T>> {
-    const fetch = options.fetch ?? globalThis.fetch;
-    const res = await fetch(url(path), {
-      ...init, method,
-      headers: { Accept: mediaType, ...(body !== undefined && { "Content-Type": mediaType }), ...options.headers, ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const json = /\bjson\b/.test(res.headers.get("content-type") ?? "") && res.status !== 204;
-    const doc = json ? await res.json() as JsonApiDocument : null;
-    if (!res.ok) throw new JsonApiError(res.status, Array.isArray(doc?.errors) ? doc.errors : []);
-    return deserialise<T>(doc);
+async function send<T>(options: ClientOptions, base: Base, method: string, path: string, { body, headers, ...init }: RequestOptions = {}): Promise<Result<T>> {
+  const fetch = options.fetch ?? globalThis.fetch;
+  const res = await fetch(base.prefix + (path.startsWith("/") ? path : "/" + path), {
+    ...init, method,
+    headers: { Accept: mediaType, ...(body !== undefined && { "Content-Type": mediaType }), ...options.headers, ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const json = /\bjson\b/.test(res.headers.get("content-type") ?? "") && res.status !== 204;
+  const doc = json ? await res.json() as JsonApiDocument : null;
+  if (!res.ok) throw new JsonApiError(res.status, Array.isArray(doc?.errors) ? doc.errors : []);
+  return deserialise<T>(doc);
+}
+
+function linkPath({ absolute, path }: Base, link: string): string | null {
+  const target = new URL(link, absolute ?? "http://path.invalid" + path + "/");
+  if (absolute && target.origin !== absolute.origin) return null;
+  const rest = target.pathname.slice(path.length);
+  if (!target.pathname.startsWith(path) || !/^\/(?!\/)/.test(rest)) return null;
+  return rest + target.search;
+}
+
+async function* pagesOf<T>(get: (path: string) => Promise<Result<T[]>>, pathOf: (link: string) => string | null, path: string) {
+  const seen = new Set<string>();
+  let next: string | null = path;
+  while (next !== null) {
+    const page: Result<T[]> = await get(next);
+    yield page;
+    const link = page.links.next;
+    if (!link) return;
+    next = pathOf(link);
+    if (next === null) throw new Error("Next link leaves the API: " + link);
+    if (seen.has(next)) throw new Error("Repeated next link: " + link);
+    seen.add(next);
   }
+}
 
-  function pathOf(link: string): string | null {
-    const target = new URL(link, absolute ?? "http://path.invalid" + basePath + "/");
-    if (absolute && target.origin !== absolute.origin) return null;
-    const rest = target.pathname.slice(basePath.length);
-    if (!target.pathname.startsWith(basePath) || !/^\/(?!\/)/.test(rest)) return null;
-    return rest + target.search;
-  }
+const identifiers = (list: Identifier[]) => ({ data: list.map(({ type, id }) => ({ type, id })) });
 
+export function createClient(options: ClientOptions): JsonApiClient {
+  const base = baseOf(options.baseUrl);
+  const request = <T>(method: string, path: string, o?: RequestOptions) => send<T>(options, base, method, path, o);
+  const pathOf = (link: string) => linkPath(base, link);
   return {
     request,
     pathOf,
@@ -171,21 +203,8 @@ export function createClient(options: ClientOptions): JsonApiClient {
     create: (path, type, attributes, o) => request("POST", path, { ...o, body: resourceDocument(type, attributes) }),
     update: (path, type, id, attributes, o) => request("PATCH", path, { ...o, body: resourceDocument(type, attributes, id) }),
     delete: (path, o) => request("DELETE", path, o),
-    addToRelationship: (path, identifiers, o) => request("POST", path, { ...o, body: { data: identifiers.map(({ type, id }) => ({ type, id })) } }),
-    removeFromRelationship: (path, identifiers, o) => request("DELETE", path, { ...o, body: { data: identifiers.map(({ type, id }) => ({ type, id })) } }),
-    async *pages<T>(path: string, o?: Omit<RequestOptions, "body">) {
-      const seen = new Set<string>();
-      let next: string | null = path;
-      while (next !== null) {
-        const page: Result<T[]> = await request<T[]>("GET", next, o);
-        yield page;
-        const link = page.links.next;
-        if (!link) return;
-        next = pathOf(link);
-        if (next === null) throw new Error("Next link leaves the API: " + link);
-        if (seen.has(next)) throw new Error("Repeated next link: " + link);
-        seen.add(next);
-      }
-    },
+    addToRelationship: (path, list, o) => request("POST", path, { ...o, body: identifiers(list) }),
+    removeFromRelationship: (path, list, o) => request("DELETE", path, { ...o, body: identifiers(list) }),
+    pages: <T>(path: string, o?: Omit<RequestOptions, "body">) => pagesOf<T>(next => request<T[]>("GET", next, o), pathOf, path),
   };
 }
