@@ -17,7 +17,8 @@ It pairs with the Kotlin Multiplatform client in [jsonapi-kotlin](https://github
 - The [Cursor Pagination profile](https://jsonapi.org/profiles/ethanresnick/cursor-pagination/)'s error types, as an option
 - Titles from a function you pass, so they can be translated
 
-It does not build resource documents, resolve `include` or parse sparse fieldsets: describe those with Zod.
+It does not resolve `include` or parse sparse fieldsets: describe those with Zod. `compoundDocument` writes the
+response document once you know what to include (see [Response documents](#response-documents)).
 
 For the other end, `@8beets/jsonapi-hono/client` is a small fetch-based client with no dependencies, for browsers and
 any runtime with `fetch` (see [Client](#client)).
@@ -102,6 +103,32 @@ api.openapi(createRoute({
   responses: { 204: { description: "Added" }, default: { description: "Error", content: content(errorsSchema()) } },
 }), c => { /* c.req.valid("json").data is [{ type: "tags", id }] */ });
 ```
+
+## Response documents
+
+`compoundDocument(data)` takes one resource, a list or `null`, where each relationship holds the related resource
+itself, and writes `{ data, included }`:
+
+```ts
+import { compoundDocument } from "@8beets/jsonapi-hono";
+
+const author = { type: "people", id: "7", attributes: { name: "Ada" } };
+return c.json(compoundDocument({
+  type: "articles", id: "1", attributes: { title: "Hello" },
+  relationships: {
+    author: wantsAuthor ? author : { type: "people", id: "7" },   // a bare identifier is linkage only
+    tags: [], editor: null,
+  },
+}), 200);
+// { data: { type: "articles", id: "1", attributes: {…}, relationships: { author: { data: { type: "people", id: "7" } }, … } },
+//   included: [{ type: "people", id: "7", attributes: { name: "Ada" } }] }
+```
+
+Every relationship becomes linkage. A related resource with `attributes` or `relationships` goes to `included` once,
+however often it appears, unless it is already primary data; copies of it are merged, and resources that refer to
+each other are fine. `links` and `meta` on a resource are kept. `included` is left out when nothing is included, so
+add `included: []` yourself when the request named an `include`. The client's `deserialise` reads the result back
+into the same tree.
 
 ## Client
 

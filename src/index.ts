@@ -4,3 +4,4 @@ export { cursorProfile, cursorErrorType, rangePaginationError, cursorIssueDetail
 export { validationHook, type ValidationHookOptions } from "./validation.ts";
 export { jsonApi, errorHandler, type JsonApiOptions, type ErrorHandlerOptions, type PlainError } from "./middleware.ts";
 export { identifierSchema, toManySchema, toOneSchema } from "./documents.ts";
+export { compoundDocument, type ResourceNode, type ResourceOutput } from "./compound.ts";
