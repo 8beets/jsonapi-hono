@@ -86,6 +86,19 @@ from `statusCodes` (`404` → `NOT_FOUND`). Bodies that already have `errors` ar
 `errorsSchema(meta?)`, `errorResponse(c, status, title, code?)` (typed as `ErrorResponse<S>`), `pointer(path)`, `statusCodes`, `cursorProfile`,
 `cursorErrorType(name)`, `rangePaginationError(c, title)`, `cursorIssueDetails(parameter, issue)`.
 
+### Request document schemas
+
+`identifierSchema(type, id?)`, `toManySchema(type, id?)` and `toOneSchema(type, id?)` describe resource identifiers and
+the bodies of relationship endpoints. `id` defaults to any non-empty string; pass `z.uuid()` to narrow it.
+
+```ts
+api.openapi(createRoute({
+  method: "post", path: "/articles/{id}/relationships/tags",
+  request: { body: { required: true, content: content(toManySchema("tags", z.uuid())) } },
+  responses: { 204: { description: "Added" }, default: { description: "Error", content: content(errorsSchema()) } },
+}), c => { /* c.req.valid("json").data is [{ type: "tags", id }] */ });
+```
+
 ## Translated titles
 
 ```ts
