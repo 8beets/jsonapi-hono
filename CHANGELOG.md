@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (2026-12-21)
+
+- Merge pull request #10 from 8beets/codex/manual-release (c72f919)
+- Merge pull request #9 from 8beets/codex/shared-quality (a99144f)
+- Merge pull request #8 from 8beets/codex/quality-action-1-1 (b9e4ed0)
+- Merge pull request #7 from 8beets/codex/quality-report (2529a40)
+
 ## 0.2.0 (2026-12-21)
 
 - `compoundDocument(data)` writes `{ data, included }` from resources whose relationships hold the related resources: linkage for every relationship, and each related resource with `attributes` or `relationships` included once.
