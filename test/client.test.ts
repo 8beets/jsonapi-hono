@@ -135,6 +135,22 @@ describe("createClient", () => {
     expect(new JsonApiError(502).errorsAt(pointer)).toEqual([]);
   });
 
+  it("matches query parameter names exactly and preserves response order", () => {
+    const parameter = "page[size]";
+    const first = { source: { parameter }, detail: "Expected an integer" };
+    const second = { source: { parameter }, detail: "Maximum is 100" };
+    const error = new JsonApiError(400, [
+      first,
+      { title: "Invalid request" },
+      { source: { pointer: parameter } },
+      { source: { parameter: "page[number]" } },
+      second,
+    ]);
+    expect(error.errorsForParameter(parameter)).toEqual([first, second]);
+    expect(error.errorsForParameter("page")).toEqual([]);
+    expect(error.errorsForParameter("page[Size]")).toEqual([]);
+  });
+
   it("uses the global fetch when none is given", async () => {
     const fetch = fake(json({ data: [] }));
     vi.stubGlobal("fetch", fetch);
