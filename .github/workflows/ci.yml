@@ -32,6 +32,8 @@ jobs:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: npm ci
+      - run: npm audit signatures
+        if: matrix.node == '26'
       - run: npm run typecheck
       - run: npm run coverage
       - run: npm run build
