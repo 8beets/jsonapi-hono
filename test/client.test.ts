@@ -151,6 +151,14 @@ describe("createClient", () => {
     expect(error.errorsForParameter("page[Size]")).toEqual([]);
   });
 
+  it("finds errors by request header, whatever its case", () => {
+    const first = { title: "Unknown extension", source: { header: "Accept" } };
+    const second = { source: { header: "accept" } };
+    const error = new JsonApiError(406, [first, {}, { source: { parameter: "Accept" } }, { source: { header: "Accept-Language" } }, second]);
+    expect(error.errorsForHeader("ACCEPT")).toEqual([first, second]);
+    expect(error.errorsForHeader("Content-Type")).toEqual([]);
+  });
+
   it("uses the global fetch when none is given", async () => {
     const fetch = fake(json({ data: [] }));
     vi.stubGlobal("fetch", fetch);

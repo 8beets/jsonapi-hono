@@ -79,6 +79,11 @@ export class JsonApiError extends Error {
   errorsForParameter(name: string): ClientErrorObject[] {
     return this.errors.filter((error) => error.source?.parameter === name);
   }
+
+  /** All errors for this request header, in response order. Header names are case-insensitive. */
+  errorsForHeader(name: string): ClientErrorObject[] {
+    return this.errors.filter((error) => error.source?.header?.toLowerCase() === name.toLowerCase());
+  }
 }
 
 const key = (r: { type: string; id?: string }) => r.type + "\u0000" + r.id;
