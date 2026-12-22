@@ -53,8 +53,6 @@ tags the release and generates GitHub release notes. Do not edit versions or cre
 
 Set `PUBLISH_TO_NPM` to `true` as a GitHub repository variable and configure npm trusted
 publishing for this repository, workflow `release.yml` and environment `npm`.
-The publish job uses OIDC and checks the package version against the release tag.
-
-If publication fails, check that the version is missing on npm, then choose
-**Re-run failed jobs** on the original Release run. This retries the same tag.
-Skipped publications cannot be retried this way.
+The semantic-release npm plugin publishes with OIDC and automatic provenance.
+After a failure, check the tag and npm before retrying. If the tag already exists,
+rerunning semantic-release may skip the version. Reconcile any missing publication first.

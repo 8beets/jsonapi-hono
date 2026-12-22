@@ -19,12 +19,12 @@ jobs:
 
   release:
     needs: checks
-    outputs:
-      version: ${{ steps.release.outputs.new_release_version }}
+    environment: npm
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,45 +32,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '26'
+          node-version: 'lts/*'
           package-manager-cache: false
+      - run: npm ci --ignore-scripts
+        working-directory: .github/release
+      - run: npm audit signatures
+        working-directory: .github/release
       - run: npm ci
+      - run: npm audit signatures
       - name: Release from Conventional Commits
-        id: release
-        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
-        with:
-          # This action runs on Node 24. semantic-release 26 requires Node 26.
-          semantic_version: 25.0.9
-          extra_plugins: |
-            conventional-changelog-conventionalcommits@9.3.1
-            @semantic-release/changelog@7.0.0
-            @semantic-release/git@11.0.1
         env:
+          PUBLISH_TO_NPM: ${{ vars.PUBLISH_TO_NPM }}
           GITHUB_TOKEN: ${{ github.token }}
-
-  publish:
-    needs: release
-    if: vars.PUBLISH_TO_NPM == 'true' && needs.release.outputs.version != ''
-    runs-on: ubuntu-latest
-    environment: npm
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/v${{ needs.release.outputs.version }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26'
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-      - run: npm ci
-      - name: Publish the verified version with trusted publishing
-        env:
-          VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          test "$(node -p 'require("./package.json").version')" = "$VERSION"
-          npm publish --access public --provenance
+        run: npx --prefix .github/release --no-install semantic-release
