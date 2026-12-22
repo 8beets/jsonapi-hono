@@ -74,6 +74,11 @@ export class JsonApiError extends Error {
   errorsAt(pointer: string): ClientErrorObject[] {
     return this.errors.filter((error) => error.source?.pointer === pointer);
   }
+
+  /** All errors for this exact query parameter name, in response order. */
+  errorsForParameter(name: string): ClientErrorObject[] {
+    return this.errors.filter((error) => error.source?.parameter === name);
+  }
 }
 
 const key = (r: { type: string; id?: string }) => r.type + "\u0000" + r.id;
