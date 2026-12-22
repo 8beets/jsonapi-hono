@@ -51,8 +51,10 @@ selects the highest required bump since the last stable tag. If no commit warran
 the workflow skips publishing. It updates the package, lockfile and changelog, commits them,
 tags the release and generates GitHub release notes. Do not edit versions or create tags manually.
 
-If npm publication fails, rerun the failed job on the original run to retry that version.
+Set `PUBLISH_TO_NPM` to `true` in the GitHub `npm` environment and configure npm trusted
+publishing for this repository, workflow `release.yml` and environment `npm`.
+The publish job uses OIDC and checks the package version against the release tag.
 
-npm publishing stays off until the repository variable `PUBLISH_TO_NPM` is `true`, a `npm` environment exists in the
-repository settings, and the package's settings on npmjs.com trust this repository's `release.yml` in that environment.
-npm can only trust a package that already exists, so version 0.1.0 is published by hand with `npm publish`.
+If npm publication fails, rerun the failed job. To recover a skipped publication,
+use **Actions → Release → Run workflow** on `main`. This retries only the latest stable
+GitHub release without creating a new version. Check that the version is missing on npm first.

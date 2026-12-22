@@ -1,6 +1,7 @@
 name: Release
 
 on:
+  workflow_dispatch: # Retry npm publication of the latest GitHub release only.
   push:
     branches: [main]
 
@@ -12,6 +13,7 @@ concurrency:
 
 jobs:
   checks:
+    if: github.event_name == 'push'
     uses: $/.github/workflows/ci.yml
     permissions:
       contents: read
@@ -50,7 +52,10 @@ jobs:
 
   publish:
     needs: release
-    if: vars.PUBLISH_TO_NPM == 'true' && needs.release.outputs.version != ''
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (needs.release.result == 'success' && needs.release.outputs.version != ''))
     runs-on: ubuntu-latest
     environment: npm
     timeout-minutes: 10
@@ -58,20 +63,41 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # Environment variables become available only after the job starts.
+      - name: Select the release to publish
+        id: target
+        env:
+          ENABLED: ${{ vars.PUBLISH_TO_NPM }}
+          VERSION: ${{ needs.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$ENABLED" != true ]]; then
+            echo "::warning::Set PUBLISH_TO_NPM=true in the npm environment to enable publishing"
+            exit 0
+          fi
+          tag="v$VERSION"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.target.outputs.version != ''
         with:
-          ref: refs/tags/v${{ needs.release.outputs.version }}
+          ref: refs/tags/v${{ steps.target.outputs.version }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.target.outputs.version != ''
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - run: npm ci
-      - run: npm run build
+        if: steps.target.outputs.version != ''
       - name: Publish the verified version with trusted publishing
+        if: steps.target.outputs.version != ''
         env:
-          VERSION: ${{ needs.release.outputs.version }}
+          VERSION: ${{ steps.target.outputs.version }}
         run: |
           test "$(node -p 'require("./package.json").version')" = "$VERSION"
           npm publish --access public --provenance
