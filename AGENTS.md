@@ -11,4 +11,4 @@ Use Conventional Commits for every non-merge commit and squash title. Never bypa
   Use a concise description after a colon and space. Scopes are optional.
 
 Run `npm run typecheck` and `npm run coverage` before submitting code changes.
-Leave version numbers, tags and CHANGELOG.md to the automatic Release workflow on main.
+Keep the repository version at `0.0.0-development`. The Release workflow sets the npm version, tags the verified commit and writes notes to GitHub Releases.
