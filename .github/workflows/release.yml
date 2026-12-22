@@ -32,16 +32,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 'lts/*'
+          node-version-file: .nvmrc
           package-manager-cache: false
-      - run: npm ci --ignore-scripts
-        working-directory: .github/release
-      - run: npm audit signatures
-        working-directory: .github/release
       - run: npm ci
       - run: npm audit signatures
       - name: Release from Conventional Commits
-        env:
-          PUBLISH_TO_NPM: ${{ vars.PUBLISH_TO_NPM }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: npx --prefix .github/release --no-install semantic-release
+        uses: 8beets/release-action@2350c315cdc0eef7cebf226d3548eaf1cbff8ed4 # v1.0.0
+        with:
+          npm-publish: ${{ vars.PUBLISH_TO_NPM }}

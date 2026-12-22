@@ -46,8 +46,8 @@ major release even before 1.0. Include migration instructions in the commit body
 
 ## Releasing
 
-After CI passes on a push to `main`, [semantic-release](https://github.com/semantic-release/semantic-release)
-selects the highest required bump since the last stable tag. If no commit warrants a release,
+After CI passes on a push to `main`, [release-action](https://github.com/8beets/release-action)
+runs semantic-release, which selects the highest required bump since the last stable tag. If no commit warrants a release,
 the workflow skips publishing. Otherwise it tags the verified commit and publishes notes
 on [GitHub Releases](https://github.com/8beets/jsonapi-hono/releases).
 
