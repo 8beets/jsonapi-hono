@@ -1,3 +1,9 @@
+## [0.5.0](https://github.com/8beets/jsonapi-hono/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+### Features
+
+* **client:** find validation errors by JSON Pointer ([2c32e5b](https://github.com/8beets/jsonapi-hono/commit/2c32e5b1c1ee814faf77701f485b7cfce0019317))
+
 ## [0.4.0](https://github.com/8beets/jsonapi-hono/compare/v0.3.1...v0.4.0) (2026-12-22)
 
 ### Features
