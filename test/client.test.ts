@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import { createClient, deserialise, JsonApiError, resourceDocument, type JsonApiDocument } from "../src/client.ts";
 
 const media = "application/vnd.api+json";
@@ -108,6 +108,17 @@ describe("createClient", () => {
     await expect(api.get("x")).rejects.toMatchObject({ status: 502, errors: [], message: "HTTP 502" });
     await expect(api.get("x")).rejects.toMatchObject({ status: 400, errors: [], message: "HTTP 400" });
     expect(new JsonApiError(500, undefined, "Custom").message).toBe("Custom");
+  });
+
+  it("matches exact codes anywhere in a failed response", async () => {
+    const errors = [{ detail: "Invalid request" }, { code: "INVALID_CURSOR" }];
+    const api = createClient({ baseUrl: "/api", fetch: fake(json({ errors }, 400)) });
+    const error = await api.get("articles").catch((e: unknown) => e);
+    assert.instanceOf(error, JsonApiError);
+    expect(error.hasCode("INVALID_CURSOR")).toBe(true);
+    expect(error.hasCode("invalid_cursor")).toBe(false);
+    expect(error.hasCode("INVALID")).toBe(false);
+    expect(new JsonApiError(502).hasCode("BAD_GATEWAY")).toBe(false);
   });
 
   it("uses the global fetch when none is given", async () => {
