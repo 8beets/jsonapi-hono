@@ -48,8 +48,12 @@ major release even before 1.0. Include migration instructions in the commit body
 
 After CI passes on a push to `main`, [semantic-release](https://github.com/semantic-release/semantic-release)
 selects the highest required bump since the last stable tag. If no commit warrants a release,
-the workflow skips publishing. It updates the package, lockfile and changelog, commits them,
-tags the release and generates GitHub release notes. Do not edit versions or create tags manually.
+the workflow skips publishing. Otherwise it tags the verified commit and publishes notes
+on [GitHub Releases](https://github.com/8beets/jsonapi-hono/releases).
+
+Keep the repository version at `0.0.0-development`, including in the lockfile. The npm plugin
+sets the release version in the runner before packaging. The workflow never commits those
+changes to `main`. Git checkouts, including release tags, retain the development version.
 
 Set `PUBLISH_TO_NPM` to `true` as a GitHub repository variable and configure npm trusted
 publishing for this repository, workflow `release.yml` and environment `npm`.

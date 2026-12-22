@@ -1,6 +1,6 @@
 {
   "name": "@8beets/jsonapi-hono",
-  "version": "0.5.0",
+  "version": "0.0.0-development",
   "description": "JSON:API 1.1 content negotiation, error objects and validation errors for Hono and @hono/zod-openapi, with a fetch-based client",
   "license": "Apache-2.0",
   "author": "Andrea De Pirro",
@@ -27,7 +27,6 @@
     "dist",
     "src",
     "README.md",
-    "CHANGELOG.md",
     "LICENSE"
   ],
   "keywords": [
