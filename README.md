@@ -148,7 +148,10 @@ await api.delete("articles/1");
 for await (const page of api.pages<Article>("articles?page[size]=50")) render(page.data);
 
 try { await api.get("articles/404"); }
-catch (e) { if (e instanceof JsonApiError) console.log(e.status, e.errors[0]?.code); }
+catch (e) {
+  if (!(e instanceof JsonApiError && e.hasCode("NOT_FOUND"))) throw e;
+  console.log("Article not found");
+}
 ```
 
 | Option | Default | |
@@ -169,7 +172,7 @@ in `document`. A 204 gives `data: undefined`.
 `baseUrl`-relative path of a server link, or `null` for one that leaves the API.
 
 A failed response throws `JsonApiError` with `status`, every error object in `errors`, and the first one's `title`
-(or `detail`) as `message`.
+(or `detail`) as `message`. Use `hasCode(code)` for an exact, case-sensitive match across all errors.
 
 ## Translated titles
 

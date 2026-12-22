@@ -64,6 +64,11 @@ export class JsonApiError extends Error {
     super(message ?? errors[0]?.title ?? errors[0]?.detail ?? `HTTP ${status}`);
     this.name = "JsonApiError";
   }
+
+  /** Whether any error in the response has this exact, case-sensitive code. */
+  hasCode(code: string): boolean {
+    return this.errors.some((error) => error.code === code);
+  }
 }
 
 const key = (r: { type: string; id?: string }) => r.type + "\u0000" + r.id;
