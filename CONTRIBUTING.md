@@ -55,6 +55,6 @@ Set `PUBLISH_TO_NPM` to `true` as a GitHub repository variable and configure npm
 publishing for this repository, workflow `release.yml` and environment `npm`.
 The publish job uses OIDC and checks the package version against the release tag.
 
-If npm publication fails, rerun the failed job. To recover a skipped publication,
-use **Actions → Release → Run workflow** on `main`. This retries only the latest stable
-GitHub release without creating a new version. Check that the version is missing on npm first.
+If publication fails, check that the version is missing on npm, then choose
+**Re-run failed jobs** on the original Release run. This retries the same tag.
+Skipped publications cannot be retried this way.

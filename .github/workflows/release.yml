@@ -1,7 +1,6 @@
 name: Release
 
 on:
-  workflow_dispatch: # Retry npm publication of the latest GitHub release only.
   push:
     branches: [main]
 
@@ -13,7 +12,6 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name == 'push'
     uses: $/.github/workflows/ci.yml
     permissions:
       contents: read
@@ -52,11 +50,7 @@ jobs:
 
   publish:
     needs: release
-    if: >-
-      vars.PUBLISH_TO_NPM == 'true' &&
-      !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (needs.release.result == 'success' && needs.release.outputs.version != ''))
+    if: vars.PUBLISH_TO_NPM == 'true' && needs.release.outputs.version != ''
     runs-on: ubuntu-latest
     environment: npm
     timeout-minutes: 10
@@ -64,21 +58,9 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - name: Select the release to publish
-        id: target
-        env:
-          VERSION: ${{ needs.release.outputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$VERSION"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          fi
-          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v${{ steps.target.outputs.version }}
+          ref: refs/tags/v${{ needs.release.outputs.version }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -88,7 +70,7 @@ jobs:
       - run: npm ci
       - name: Publish the verified version with trusted publishing
         env:
-          VERSION: ${{ steps.target.outputs.version }}
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
           test "$(node -p 'require("./package.json").version')" = "$VERSION"
           npm publish --access public --provenance
