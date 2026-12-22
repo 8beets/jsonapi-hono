@@ -51,7 +51,7 @@ selects the highest required bump since the last stable tag. If no commit warran
 the workflow skips publishing. It updates the package, lockfile and changelog, commits them,
 tags the release and generates GitHub release notes. Do not edit versions or create tags manually.
 
-Set `PUBLISH_TO_NPM` to `true` in the GitHub `npm` environment and configure npm trusted
+Set `PUBLISH_TO_NPM` to `true` as a GitHub repository variable and configure npm trusted
 publishing for this repository, workflow `release.yml` and environment `npm`.
 The publish job uses OIDC and checks the package version against the release tag.
 
