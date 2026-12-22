@@ -173,6 +173,8 @@ in `document`. A 204 gives `data: undefined`.
 
 A failed response throws `JsonApiError` with `status`, every error object in `errors`, and the first one's `title`
 (or `detail`) as `message`. Use `hasCode(code)` for an exact, case-sensitive match across all errors.
+Use `error.errorsAt("/data/attributes/title")` to get all errors for that exact JSON Pointer
+in response order. It returns an empty array when none match.
 
 ## Translated titles
 

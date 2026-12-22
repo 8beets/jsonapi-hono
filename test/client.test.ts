@@ -121,6 +121,20 @@ describe("createClient", () => {
     expect(new JsonApiError(502).hasCode("BAD_GATEWAY")).toBe(false);
   });
 
+  it("finds all errors at an exact JSON Pointer in response order", () => {
+    const pointer = "/data/attributes/title";
+    const first = { source: { pointer }, detail: "Required" };
+    const second = { source: { pointer }, detail: "Too short" };
+    const root = { source: { pointer: "" } };
+    const error = new JsonApiError(422, [
+      first, { title: "Invalid" }, { source: { parameter: pointer } }, root, second,
+    ]);
+    expect(error.errorsAt(pointer)).toEqual([first, second]);
+    expect(error.errorsAt("/data/attributes")).toEqual([]);
+    expect(error.errorsAt("")).toEqual([root]);
+    expect(new JsonApiError(502).errorsAt(pointer)).toEqual([]);
+  });
+
   it("uses the global fetch when none is given", async () => {
     const fetch = fake(json({ data: [] }));
     vi.stubGlobal("fetch", fetch);

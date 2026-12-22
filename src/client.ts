@@ -69,6 +69,11 @@ export class JsonApiError extends Error {
   hasCode(code: string): boolean {
     return this.errors.some((error) => error.code === code);
   }
+
+  /** All errors with this exact JSON Pointer, in response order. */
+  errorsAt(pointer: string): ClientErrorObject[] {
+    return this.errors.filter((error) => error.source?.pointer === pointer);
+  }
 }
 
 const key = (r: { type: string; id?: string }) => r.type + "\u0000" + r.id;
