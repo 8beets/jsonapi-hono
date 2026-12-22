@@ -1,3 +1,9 @@
+## [0.4.0](https://github.com/8beets/jsonapi-hono/compare/v0.3.1...v0.4.0) (2026-12-22)
+
+### Features
+
+* **client:** add hasCode helper to JsonApiError ([4a4f4cf](https://github.com/8beets/jsonapi-hono/commit/4a4f4cf058b96cdc7c2c64028d996d3ad3e77864))
+
 # Changelog
 
 ## 0.3.1 (2026-12-21)
