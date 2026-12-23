@@ -1,6 +1,6 @@
 # jsonapi-hono
 
-[![CI](https://github.com/8beets/jsonapi-hono/actions/workflows/ci.yml/badge.svg)](https://github.com/8beets/jsonapi-hono/actions/workflows/ci.yml)
+[![Release](https://github.com/8beets/jsonapi-hono/actions/workflows/release.yml/badge.svg)](https://github.com/8beets/jsonapi-hono/actions/workflows/release.yml)
 [![npm](https://img.shields.io/npm/v/@8beets/jsonapi-hono)](https://www.npmjs.com/package/@8beets/jsonapi-hono)
 
 [JSON:API 1.1](https://jsonapi.org/format/1.1/) plumbing for [Hono](https://hono.dev) and
