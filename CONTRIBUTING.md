@@ -25,7 +25,8 @@ builds `dist/` on `npm install`, `npm publish`, and when someone installs the pa
 CI attaches a **Code Quality** artifact to every pull request from this repository. It
 compares coverage with the base commit and fails if line coverage drops or less than 80% of added executable lines are
 covered. It also lists the package's packed size and, as advice only, the [Kimün](https://github.com/lnds/kimun)
-health score and functions above cyclomatic complexity 15. CI sends raw reports and thresholds to
+health score, functions above cyclomatic complexity 15 and circular dependencies found by
+[Dependency Cruiser](https://github.com/sverweij/dependency-cruiser). CI sends raw reports and thresholds to
 [quality-report-action](https://github.com/8beets/quality-report-action) for evaluation.
 
 ## Changing the public API
